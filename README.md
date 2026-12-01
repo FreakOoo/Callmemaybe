@@ -126,3 +126,6 @@ I really really don't like this project.
 **Use of AI.** I used claude to handle parsing, because every python project
 needing 500 lines of parsing code is not very pedagogical anymore, at this point it's
 somewhat trivial to do and takes a lot of time.
+
+Also because my code was very messy I ran it through AI
+for a final polish to clean everything up and catch inconsistencies.
