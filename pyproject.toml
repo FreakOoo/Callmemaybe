@@ -1,0 +1,22 @@
+[project]
+name = "call-me-maybe"
+version = "0.1.0"
+description = "Natural language to function calls with constrained decoding"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "pydantic",
+    "llm-sdk",
+]
+
+[tool.uv.sources]
+llm-sdk = { path = "llm_sdk" }
+
+[dependency-groups]
+dev = [
+    "flake8",
+    "mypy",
+]
+
+[tool.mypy]
+exclude = ["llm_sdk/", "\\.venv/"]
