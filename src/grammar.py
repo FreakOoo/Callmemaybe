@@ -38,7 +38,7 @@ def choice(options: Sequence[str]) -> Element:
     return ("choice", tuple(options))
 
 
-def elem_init(elem: Element) -> ElemState:
+def fresh_element(elem: Element) -> ElemState:
     """Return the state of ``elem`` before it consumed anything."""
     kind = elem[0]
     if kind == "choice":
@@ -110,7 +110,9 @@ def _string_step(phase: int, ch: str) -> Optional[int]:
     return None
 
 
-def elem_step(elem: Element, state: ElemState, ch: str) -> Optional[ElemState]:
+def step_inside(
+    elem: Element, state: ElemState, ch: str
+) -> Optional[ElemState]:
     """Feed one character to ``elem``; return the new state or None."""
     kind = elem[0]
     if kind == "choice":
@@ -126,7 +128,7 @@ def elem_step(elem: Element, state: ElemState, ch: str) -> Optional[ElemState]:
     return _number_step(state, ch, kind == "integer")
 
 
-def elem_done(elem: Element, state: ElemState) -> bool:
+def may_stop_here(elem: Element, state: ElemState) -> bool:
     """Tell whether ``elem`` may stop in ``state``."""
     kind = elem[0]
     if kind == "choice":
@@ -140,12 +142,12 @@ def elem_done(elem: Element, state: ElemState) -> bool:
     return state in N_DONE_PHASES
 
 
-def seq_init(seq: Sequence[Element]) -> SeqState:
+def fresh_start(seq: Sequence[Element]) -> SeqState:
     """Return the starting state of a sequence of elements."""
-    return (0, elem_init(seq[0]))
+    return (0, fresh_element(seq[0]))
 
 
-def seq_step(
+def take_a_step(
     seq: Sequence[Element], state: SeqState, ch: str
 ) -> Optional[SeqState]:
     """Feed one character to the sequence; return the new state or None.
@@ -156,24 +158,24 @@ def seq_step(
     """
     idx, elem_state = state
     while idx < len(seq):
-        new = elem_step(seq[idx], elem_state, ch)
+        new = step_inside(seq[idx], elem_state, ch)
         if new is not None:
             return (idx, new)
-        if not elem_done(seq[idx], elem_state):
+        if not may_stop_here(seq[idx], elem_state):
             return None
         idx += 1
         if idx < len(seq):
-            elem_state = elem_init(seq[idx])
+            elem_state = fresh_element(seq[idx])
     return None
 
 
-def seq_complete(seq: Sequence[Element], state: SeqState) -> bool:
+def reached_the_end(seq: Sequence[Element], state: SeqState) -> bool:
     """Tell whether the whole sequence has been matched."""
     idx, elem_state = state
-    return idx == len(seq) - 1 and elem_done(seq[idx], elem_state)
+    return idx == len(seq) - 1 and may_stop_here(seq[idx], elem_state)
 
 
-def forced_text(seq: Sequence[Element], state: SeqState) -> str:
+def inevitable_text(seq: Sequence[Element], state: SeqState) -> str:
     """Return the text that is certain to come next (maybe empty).
 
     While a ``choice`` element has a single option left, every remaining
@@ -197,11 +199,11 @@ def forced_text(seq: Sequence[Element], state: SeqState) -> str:
         forced += left[0][len(elem_state):]
         idx += 1
         if idx < len(seq):
-            elem_state = elem_init(seq[idx])
+            elem_state = fresh_element(seq[idx])
     return forced
 
 
-def feed_text(
+def walk_through(
     seq: Sequence[Element], state: SeqState, text: str
 ) -> Optional[SeqState]:
     """Feed a whole string; return the final state or None if rejected."""
@@ -209,11 +211,11 @@ def feed_text(
     for ch in text:
         if current is None:
             return None
-        current = seq_step(seq, current, ch)
+        current = take_a_step(seq, current, ch)
     return current
 
 
-def allowed_token_ids(
+def guest_list(
     seq: Sequence[Element],
     state: SeqState,
     token_texts: Sequence[Optional[str]],
@@ -227,6 +229,6 @@ def allowed_token_ids(
     for token_id, text in enumerate(token_texts):
         if not text:
             continue
-        if feed_text(seq, state, text) is not None:
+        if walk_through(seq, state, text) is not None:
             allowed.append(token_id)
     return allowed

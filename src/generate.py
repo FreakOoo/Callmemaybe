@@ -5,8 +5,8 @@ from typing import Any, Optional, Protocol, Sequence
 import numpy as np
 
 from .grammar import (
-    S_END, Element, SeqState, allowed_token_ids, feed_text, forced_text,
-    seq_complete, seq_init,
+    S_END, Element, SeqState, guest_list, walk_through, inevitable_text,
+    reached_the_end, fresh_start,
 )
 
 MAX_TOKENS = 256
@@ -30,13 +30,13 @@ class LanguageModel(Protocol):
         """Return the token ids of ``text`` as a 2-D tensor."""
 
 
-def encode_ids(model: LanguageModel, text: str) -> list[int]:
+def text_to_ids(model: LanguageModel, text: str) -> list[int]:
     """Encode ``text`` into a flat list of token ids."""
     ids: list[int] = model.encode(text).tolist()[0]
     return ids
 
 
-def pick_token(logits: Sequence[float], allowed: list[int]) -> int:
+def pick_winner(logits: Sequence[float], allowed: list[int]) -> int:
     """Return the best token among ``allowed``.
 
     Every other logit is set to -inf, so it can never be selected.
@@ -46,7 +46,7 @@ def pick_token(logits: Sequence[float], allowed: list[int]) -> int:
     return int(np.argmax(scores))
 
 
-def ending_tokens(
+def closers(
     seq: Sequence[Element],
     state: SeqState,
     allowed: list[int],
@@ -59,14 +59,15 @@ def ending_tokens(
     """
     ending: list[int] = []
     for token_id in allowed:
-        new_state = feed_text(seq, state, token_texts[token_id] or "")
+        new_state = walk_through(seq, state, token_texts[token_id] or "")
         if new_state is None:
             continue
         closed = (
             seq[state[0]][0] == "string"
             and new_state == (state[0], S_END)
         )
-        if new_state[0] > state[0] or closed or seq_complete(seq, new_state):
+        finished = reached_the_end(seq, new_state)
+        if new_state[0] > state[0] or closed or finished:
             ending.append(token_id)
     return ending
 
@@ -89,38 +90,38 @@ def generate_constrained(
     A trailing space of forced text is left to the model, because
     encoded alone it is not the token the tokenizer normally produces.
     """
-    state = seq_init(seq)
+    state = fresh_start(seq)
     pieces: list[str] = []
     steps = 0
     spent = 0
     current = 0
-    while not seq_complete(seq, state):
+    while not reached_the_end(seq, state):
         if state[0] != current:
             current, spent = state[0], 0
-        forced = forced_text(seq, state).rstrip(" ")
+        forced = inevitable_text(seq, state).rstrip(" ")
         if forced:
-            input_ids.extend(encode_ids(model, forced))
+            input_ids.extend(text_to_ids(model, forced))
             pieces.append(forced)
-            new_state = feed_text(seq, state, forced)
+            new_state = walk_through(seq, state, forced)
         else:
             steps += 1
             if steps > MAX_TOKENS:
                 raise GenerationError("generation did not terminate")
             if state not in cache:
-                cache[state] = allowed_token_ids(seq, state, token_texts)
+                cache[state] = guest_list(seq, state, token_texts)
             allowed = cache[state]
             if not allowed:
                 raise GenerationError("no valid token to continue with")
             spent += 1
             if spent > ELEMENT_BUDGET.get(str(seq[current][0]), MAX_TOKENS):
-                allowed = ending_tokens(seq, state, allowed, token_texts) \
+                allowed = closers(seq, state, allowed, token_texts) \
                     or allowed
-            best = pick_token(model.get_logits_from_input_ids(input_ids),
-                              allowed)
+            logits = model.get_logits_from_input_ids(input_ids)
+            best = pick_winner(logits, allowed)
             text = token_texts[best] or ""
             input_ids.append(best)
             pieces.append(text)
-            new_state = feed_text(seq, state, text)
+            new_state = walk_through(seq, state, text)
         if new_state is None:
             raise GenerationError("generated text left the grammar")
         state = new_state
