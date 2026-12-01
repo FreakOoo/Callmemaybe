@@ -98,7 +98,10 @@ class Number(Element):
         return N_START
 
     def step_inside(self, state: Any, ch: str) -> Optional[int]:
-        """Follow the JSON number rules: no leading zeros, no bare '1.' etc.
+        """
+        Apparently there are JSON number rules 
+        and they say: no leading zeros, no lonely 1. etc.
+        so I made my code not do that.
         not fun"""
         if state == N_START:
             if ch == "-":
