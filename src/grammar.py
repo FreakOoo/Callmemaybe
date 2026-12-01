@@ -1,12 +1,7 @@
-"""The rules for what text may come next in the JSON we are writing.
-
-A grammar is a list of elements. Each element knows how to read one piece
-of the output: a fixed text, one of several texts, a number or a string.
-
-We walk through the grammar one character at a time and remember where we
-are in a small tuple: (which element we are in, where we are inside it).
-Since that tuple never changes, trying out a token costs nothing and there
-is never anything to undo.
+"""
+Welcome to grammar,
+here we decide what the AI can and can't do.
+If it breaks the law of grammar it gets beat up.
 """
 
 from typing import Any, ClassVar, Optional, Sequence
@@ -39,7 +34,10 @@ SeqState = tuple[int, Any]
 
 
 class Element(BaseModel):
-    """One piece of the output, and how to read it character by character.
+    """
+    I had AI explain this description because I didn't want to explain it.
+
+    One piece of the output, and how to read it character by character.
 
     The position inside an element is whatever is handy for that element:
     the text read so far for a ``Choice``, a phase number for the others.
@@ -51,29 +49,28 @@ class Element(BaseModel):
     budget: ClassVar[int] = 256
 
     def fresh(self) -> Any:
-        """Position of an element that has not read anything yet."""
+        """Position of an element that has not gotten to read anything yet."""
         raise NotImplementedError
 
     def step_inside(self, state: Any, ch: str) -> Any:
-        """Read one character; give the new position, or None if refused."""
+        """Read one character; give the new position, or None if it doesn't get accepted."""
         raise NotImplementedError
 
     def may_stop_here(self, state: Any) -> bool:
-        """Can the element end at this position?"""
+        """Read the function name"""
         raise NotImplementedError
 
     def is_sealed(self, state: Any) -> bool:
-        """Has the element ended in a way that nothing more can follow?"""
+        """Read the function name"""
         return False
 
 
 class Choice(Element):
-    """Exactly one of several texts (a fixed text is a choice of one)."""
 
     options: tuple[str, ...]
 
     def fresh(self) -> str:
-        """Nothing typed yet."""
+        """Currently the thing is empty"""
         return ""
 
     def step_inside(self, state: Any, ch: str) -> Optional[str]:
@@ -84,22 +81,22 @@ class Choice(Element):
         return None
 
     def may_stop_here(self, state: Any) -> bool:
-        """We can stop once a whole option has been typed."""
+        """The functian name is pretty self explanatory."""
         return state in self.options
 
 
 class Number(Element):
-    """A JSON number, or only a whole number when ``integer`` is set."""
+    """A JSON number, or only a whole number but only when ``integer`` is set.(allegedly)"""
 
     budget: ClassVar[int] = 16
     integer: bool = False
 
     def fresh(self) -> int:
-        """Nothing read yet."""
+        """IT IS EMPTY"""
         return N_START
 
     def step_inside(self, state: Any, ch: str) -> Optional[int]:
-        """Follow the JSON number rules: no leading zeros, no bare '1.'."""
+        """Follow the JSON number rules: no leading zeros, no bare '1.' etc. not fun"""
         if state == N_START:
             if ch == "-":
                 return N_SIGN
@@ -135,12 +132,12 @@ class Number(Element):
         return None
 
     def may_stop_here(self, state: Any) -> bool:
-        """A number can end after a digit, but not after '-' or '1.'."""
+        """A number can end after a digit, but not after '-' or '1.' because that would be invalid and or ugly."""
         return state in (INT_CAN_STOP if self.integer else N_CAN_STOP)
 
 
 class String(Element):
-    """A JSON string, quotes included."""
+    """A JSON string, wit da quotes included."""
 
     budget: ClassVar[int] = 128
 
@@ -149,7 +146,8 @@ class String(Element):
         return S_OPEN
 
     def step_inside(self, state: Any, ch: str) -> Optional[int]:
-        """Follow the JSON string rules, escapes and \\uXXXX included.
+        """
+        Follow the JSON string rules.
 
         Positions from ``S_UNI`` up mean we are inside a \\uXXXX escape,
         and ``state - S_UNI`` is how many hex digits are still expected.
@@ -176,33 +174,31 @@ class String(Element):
         return bool(state == S_END)
 
     def is_sealed(self, state: Any) -> bool:
-        """After the closing quote nothing more can be added."""
+        """After the closing quote that's the end, stop adding."""
         return bool(state == S_END)
 
 
 def literal(text: str) -> Element:
-    """An element that only accepts exactly this text."""
+    """An element that only accepts this text."""
     return Choice(options=(text,))
 
 
 def choice(options: Sequence[str]) -> Element:
-    """An element that accepts any one of these texts."""
+    """An element that accepts one of the following."""
     return Choice(options=tuple(options))
 
 
 def fresh_start(seq: Sequence[Element]) -> SeqState:
-    """Where we are before reading anything: start of the first element."""
+    """We are at the start."""
     return (0, seq[0].fresh())
 
 
-def take_a_step(
-    seq: Sequence[Element], state: SeqState, ch: str
-) -> Optional[SeqState]:
-    """Read one character; give the new state, or None if it is refused.
+def take_a_step(seq: Sequence[Element], state: SeqState, ch: str) -> Optional[SeqState]:
+    """Read one character; give your state, or None if refused.
 
     If the current element refuses the character but is allowed to stop,
-    the next element gets a chance. That is how a number ends: the comma
-    after it is not part of the number, it belongs to what comes next.
+    the next element gets a chance. that's how nums end, the comma
+    after it is not part of it. It belongs to what comes next.
     """
     idx, inside = state
     while idx < len(seq):
@@ -224,13 +220,8 @@ def reached_the_end(seq: Sequence[Element], state: SeqState) -> bool:
 
 
 def inevitable_text(seq: Sequence[Element], state: SeqState) -> str:
-    """Text that has to come next because there is no other way to go.
-
-    While a ``Choice`` has only one option left, the rest of that option
-    is certain, and so is any fixed text after it. The generation loop
-    adds it without bothering the model. Text shared by several options is
-    not included: when the model chooses, it should see the same tokens the
-    tokenizer would normally give it.
+    """
+    Text that comes next becaus e there is no other choice
     """
     idx, inside = state
     certain = ""
@@ -241,7 +232,7 @@ def inevitable_text(seq: Sequence[Element], state: SeqState) -> str:
         left = [o for o in element.options if o.startswith(inside)]
         if len(left) != 1:
             break
-        certain += left[0][len(inside):]
+        certain += left[0][len(inside) :]
         idx += 1
         if idx < len(seq):
             inside = seq[idx].fresh()
@@ -251,7 +242,7 @@ def inevitable_text(seq: Sequence[Element], state: SeqState) -> str:
 def walk_through(
     seq: Sequence[Element], state: SeqState, text: str
 ) -> Optional[SeqState]:
-    """Read a whole text; give the final state, or None if any of it fails."""
+    """Read a whole text; give the final state, or None if any if it messes up."""
     current: Optional[SeqState] = state
     for ch in text:
         if current is None:
@@ -265,10 +256,9 @@ def guest_list(
     state: SeqState,
     token_texts: Sequence[Optional[str]],
 ) -> list[int]:
-    """The ids of every token the grammar would let in from here.
+    """
+    The ids of every token the grammar SHOULD let in from here
 
-    ``token_texts[i]`` is the text of token ``i``, or None when it can't
-    be used (special tokens, half of a multi-byte character).
     """
     allowed: list[int] = []
     for token_id, text in enumerate(token_texts):

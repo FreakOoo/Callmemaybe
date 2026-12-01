@@ -6,7 +6,10 @@ from typing import Any, Optional
 
 from .files import CallResult
 from .generate import (
-    GenerationError, LanguageModel, MaskCache, text_to_ids,
+    GenerationError,
+    LanguageModel,
+    MaskCache,
+    text_to_ids,
     generate_constrained,
 )
 from .prompt import ARGUMENTS_PREFIX, build_prompt
@@ -39,17 +42,24 @@ def call_function(
     """Turn one prompt into a call: pick a function, then fill it in."""
     ids = text_to_ids(model, build_prompt(prompt, functions))
     name_text = generate_constrained(
-        model, ids, name_grammar(functions), token_texts,
+        model,
+        ids,
+        name_grammar(functions),
+        token_texts,
         caches.setdefault(("name", ""), {}),
     )
     name: str = json.loads(name_text)
     fn = next(f for f in functions if f.name == name)
     ids += text_to_ids(model, ARGUMENTS_PREFIX)
     args_text = generate_constrained(
-        model, ids, parameters_grammar(fn), token_texts,
+        model,
+        ids,
+        parameters_grammar(fn),
+        token_texts,
         caches.setdefault(("fn", fn.name), {}),
     )
     return CallResult(
-        prompt=prompt, name=fn.name,
+        prompt=prompt,
+        name=fn.name,
         parameters=vet_arguments(fn, json.loads(args_text)),
     )

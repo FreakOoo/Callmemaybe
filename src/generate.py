@@ -5,8 +5,13 @@ from typing import Any, Optional, Protocol, Sequence
 import numpy as np
 
 from .grammar import (
-    Element, SeqState, fresh_start, guest_list, inevitable_text,
-    reached_the_end, walk_through,
+    Element,
+    SeqState,
+    fresh_start,
+    guest_list,
+    inevitable_text,
+    reached_the_end,
+    walk_through,
 )
 
 MAX_TOKENS = 256
@@ -15,29 +20,28 @@ MaskCache = dict[SeqState, list[int]]
 
 
 class GenerationError(Exception):
-    """The model could not be guided to a complete, valid answer."""
+    """The model us an unsalvagable idiot"""
 
 
 class LanguageModel(Protocol):
-    """The two things we need from ``Small_LLM_Model``."""
 
     def get_logits_from_input_ids(self, input_ids: list[int]) -> list[float]:
-        """Score every token as a candidate for what comes next."""
+        """Grade tokens based on how reasonabl ethey are."""
 
     def encode(self, text: str) -> Any:
-        """Turn text into token ids (as a 2-D tensor)."""
+        """Turn text into token ids as vectors which they may or may not like."""
 
 
 def text_to_ids(model: LanguageModel, text: str) -> list[int]:
-    """Turn text into a plain list of token ids."""
+    """Turn text into a a list of token ids."""
     ids: list[int] = model.encode(text).tolist()[0]
     return ids
 
 
 def pick_winner(logits: Sequence[float], allowed: list[int]) -> int:
-    """The best-scoring token among the allowed ones.
+    """The best token amogus the allowed ones gets crowned.
 
-    Everyone else gets -inf, so they can never win.
+    Everyone else gets -inf and a bang on the head, so they can never win.
     """
     scores = np.full(len(logits), -np.inf)
     scores[allowed] = np.asarray(logits)[allowed]
@@ -50,10 +54,11 @@ def closers(
     allowed: list[int],
     token_texts: Sequence[Optional[str]],
 ) -> list[int]:
-    """Of the allowed tokens, the ones that finish the current element.
+    """
+    Of the allowed tokens, the ones that finish the current element.
 
-    A number is finished once the next element starts. A string is finished
-    by its closing quote, since nothing can follow that.
+    A number is considered finished only once the next element starts. A string is considered finished
+    when we see cloning quotes, because nothing should be able to come after that (hopefully).
     """
     index = state[0]
     kept: list[int] = []
@@ -77,11 +82,12 @@ def choose_token(
     cache: MaskCache,
     hurry: bool,
 ) -> int:
-    """Ask the model for its favourite token among those the grammar allows.
+    """
+    Ask the stupid model what it's favourite token is.
 
-    The allowed tokens of a state are worked out once and remembered in
-    ``cache``. When ``hurry`` is set, only tokens that end the current
-    element are considered (if there are none, everything allowed is).
+    The good ones are remembered and put in cache.
+    When ``hurry`` is on, only tokens that can end it are taken
+    into account.
     """
     if state not in cache:
         cache[state] = guest_list(seq, state, token_texts)
@@ -101,17 +107,10 @@ def generate_constrained(
     token_texts: Sequence[Optional[str]],
     cache: MaskCache,
 ) -> str:
-    """Write the one text the grammar accepts, with the model steering.
+    """
+    Write the one only thing thah Mr grammar accepts.
+    There is more to it but I don't want to get into it more than that.
 
-    ``input_ids`` is the model's reading so far and grows as we write.
-    Each loop either adds text that could only go one way (no model call
-    needed) or lets the model pick a token. An element that rambles past
-    its ``budget`` is hurried to its end, and after ``MAX_TOKENS`` model
-    steps we give up.
-
-    The trailing space of such certain text is left for the model to
-    write: encoded on its own it would not be the token the tokenizer
-    normally produces before a quote.
     """
     state = fresh_start(seq)
     pieces: list[str] = []
@@ -130,7 +129,12 @@ def generate_constrained(
                 raise GenerationError("generation did not terminate")
             spent += 1
             token = choose_token(
-                model, input_ids, seq, state, token_texts, cache,
+                model,
+                input_ids,
+                seq,
+                state,
+                token_texts,
+                cache,
                 hurry=spent > seq[current].budget,
             )
             input_ids.append(token)
