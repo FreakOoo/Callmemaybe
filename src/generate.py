@@ -24,6 +24,7 @@ class GenerationError(Exception):
 
 
 class LanguageModel(Protocol):
+    """The two things we need from the model, nothing more."""
 
     def get_logits_from_input_ids(self, input_ids: list[int]) -> list[float]:
         """Grade tokens based on how reasonabl ethey are."""

@@ -58,15 +58,16 @@ class Element(BaseModel):
         raise NotImplementedError
 
     def may_stop_here(self, state: Any) -> bool:
-        """Read the function name"""
+        """Is it fine for this element to end at this position?"""
         raise NotImplementedError
 
     def is_sealed(self, state: Any) -> bool:
-        """Read the function name"""
+        """Has it ended so firmly that nothing else may be added to it?"""
         return False
 
 
 class Choice(Element):
+    """One of several fixed texts. A single fixed text is a choice of one."""
 
     options: tuple[str, ...]
 
@@ -82,7 +83,7 @@ class Choice(Element):
         return None
 
     def may_stop_here(self, state: Any) -> bool:
-        """The functian name is pretty self explanatory."""
+        """We can stop once one whole option has been typed out."""
         return state in self.options
 
 
@@ -99,7 +100,7 @@ class Number(Element):
 
     def step_inside(self, state: Any, ch: str) -> Optional[int]:
         """
-        Apparently there are JSON number rules 
+        Apparently there are JSON number rules
         and they say: no leading zeros, no lonely 1. etc.
         so I made my code not do that.
         not fun"""
