@@ -53,7 +53,8 @@ class Element(BaseModel):
         raise NotImplementedError
 
     def step_inside(self, state: Any, ch: str) -> Any:
-        """Read one character; give the new position, or None if it doesn't get accepted."""
+        """Read one character; give the new position, or None if it doesn't
+        get accepted."""
         raise NotImplementedError
 
     def may_stop_here(self, state: Any) -> bool:
@@ -86,7 +87,8 @@ class Choice(Element):
 
 
 class Number(Element):
-    """A JSON number, or only a whole number but only when ``integer`` is set.(allegedly)"""
+    """A JSON number, or only a whole number but only when ``integer`` is
+    set.(allegedly)"""
 
     budget: ClassVar[int] = 16
     integer: bool = False
@@ -96,7 +98,8 @@ class Number(Element):
         return N_START
 
     def step_inside(self, state: Any, ch: str) -> Optional[int]:
-        """Follow the JSON number rules: no leading zeros, no bare '1.' etc. not fun"""
+        """Follow the JSON number rules: no leading zeros, no bare '1.' etc.
+        not fun"""
         if state == N_START:
             if ch == "-":
                 return N_SIGN
@@ -132,7 +135,8 @@ class Number(Element):
         return None
 
     def may_stop_here(self, state: Any) -> bool:
-        """A number can end after a digit, but not after '-' or '1.' because that would be invalid and or ugly."""
+        """A number can end after a digit, but not after '-' or '1.' because
+        that would be invalid and or ugly."""
         return state in (INT_CAN_STOP if self.integer else N_CAN_STOP)
 
 
@@ -193,7 +197,9 @@ def fresh_start(seq: Sequence[Element]) -> SeqState:
     return (0, seq[0].fresh())
 
 
-def take_a_step(seq: Sequence[Element], state: SeqState, ch: str) -> Optional[SeqState]:
+def take_a_step(
+    seq: Sequence[Element], state: SeqState, ch: str
+) -> Optional[SeqState]:
     """Read one character; give your state, or None if refused.
 
     If the current element refuses the character but is allowed to stop,
@@ -232,7 +238,7 @@ def inevitable_text(seq: Sequence[Element], state: SeqState) -> str:
         left = [o for o in element.options if o.startswith(inside)]
         if len(left) != 1:
             break
-        certain += left[0][len(inside) :]
+        certain += left[0][len(inside):]
         idx += 1
         if idx < len(seq):
             inside = seq[idx].fresh()
@@ -242,7 +248,8 @@ def inevitable_text(seq: Sequence[Element], state: SeqState) -> str:
 def walk_through(
     seq: Sequence[Element], state: SeqState, text: str
 ) -> Optional[SeqState]:
-    """Read a whole text; give the final state, or None if any if it messes up."""
+    """Read a whole text; give the final state, or None if any if it messes
+    up."""
     current: Optional[SeqState] = state
     for ch in text:
         if current is None:

@@ -29,7 +29,8 @@ class LanguageModel(Protocol):
         """Grade tokens based on how reasonabl ethey are."""
 
     def encode(self, text: str) -> Any:
-        """Turn text into token ids as vectors which they may or may not like."""
+        """Turn text into token ids as vectors which they may or may not
+        like."""
 
 
 def text_to_ids(model: LanguageModel, text: str) -> list[int]:
@@ -57,8 +58,9 @@ def closers(
     """
     Of the allowed tokens, the ones that finish the current element.
 
-    A number is considered finished only once the next element starts. A string is considered finished
-    when we see cloning quotes, because nothing should be able to come after that (hopefully).
+    A number is considered finished only once the next element starts.
+    A string is considered finished when we see cloning quotes, because
+    nothing should be able to come after that (hopefully).
     """
     index = state[0]
     kept: list[int] = []
