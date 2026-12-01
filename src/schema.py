@@ -5,25 +5,25 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from .grammar import Element, choice, literal
+from .grammar import Element, Number, String, choice, literal
 
 VALUE_ELEMENTS: dict[str, Element] = {
-    "number": ("number",),
-    "integer": ("integer",),
-    "string": ("string",),
+    "number": Number(),
+    "integer": Number(integer=True),
+    "string": String(),
     "boolean": choice(["true", "false"]),
     "null": literal("null"),
 }
 
 
 class ParameterDef(BaseModel):
-    """Type description of one function parameter."""
+    """What type one parameter has."""
 
     type: str
 
 
 class FunctionDef(BaseModel):
-    """One entry of functions_definition.json."""
+    """A function from the definitions file: name, parameters, return type."""
 
     name: str
     description: str
@@ -32,7 +32,7 @@ class FunctionDef(BaseModel):
 
 
 def load_functions(path: str) -> list[FunctionDef]:
-    """Read and validate a functions definition file."""
+    """Load the functions definitions file and check its shape."""
     with open(path, encoding="utf-8") as handle:
         raw: Any = json.load(handle)
     if not isinstance(raw, list):
@@ -41,13 +41,13 @@ def load_functions(path: str) -> list[FunctionDef]:
 
 
 def name_grammar(functions: list[FunctionDef]) -> list[Element]:
-    """Grammar of a JSON string holding one of the function names."""
+    """Grammar for writing one of the known function names, in quotes."""
     names = [json.dumps(fn.name) for fn in functions]
     return [literal('"'), choice([n[1:-1] for n in names]), literal('"')]
 
 
 def parameters_grammar(fn: FunctionDef) -> list[Element]:
-    """Grammar of the JSON object holding the arguments of ``fn``."""
+    """Grammar for the arguments object of ``fn``, like {"a": 1, "b": 2}."""
     if not fn.parameters:
         return [literal("{}")]
     seq: list[Element] = []

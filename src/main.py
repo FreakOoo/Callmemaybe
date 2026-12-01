@@ -31,7 +31,7 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
 
 
 def run(args: argparse.Namespace) -> int:
-    """Process every prompt; return the process exit code."""
+    """Do the whole job. Exit code 0: all good, 1: fatal, 2: some skipped."""
     try:
         functions = load_functions(args.functions_definition)
         prompts = load_prompts(args.input)
@@ -67,7 +67,7 @@ def run(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
-    """Entry point used by ``python -m src``."""
+    """What ``python -m src`` runs. Ctrl-C ends quietly with code 130."""
     try:
         return run(parse_args())
     except KeyboardInterrupt:

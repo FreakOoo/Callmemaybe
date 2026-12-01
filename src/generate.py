@@ -1,45 +1,43 @@
-"""The constrained decoding loop."""
+"""The loop where the model writes one token at a time, inside the rules."""
 
 from typing import Any, Optional, Protocol, Sequence
 
 import numpy as np
 
 from .grammar import (
-    S_END, Element, SeqState, guest_list, walk_through, inevitable_text,
-    reached_the_end, fresh_start,
+    Element, SeqState, fresh_start, guest_list, inevitable_text,
+    reached_the_end, walk_through,
 )
 
 MAX_TOKENS = 256
-
-ELEMENT_BUDGET = {"number": 16, "integer": 16, "string": 128}
 
 MaskCache = dict[SeqState, list[int]]
 
 
 class GenerationError(Exception):
-    """Raised when the constrained generation can not finish."""
+    """The model could not be guided to a complete, valid answer."""
 
 
 class LanguageModel(Protocol):
-    """The part of ``Small_LLM_Model`` this project relies on."""
+    """The two things we need from ``Small_LLM_Model``."""
 
     def get_logits_from_input_ids(self, input_ids: list[int]) -> list[float]:
-        """Return the logits of the next token."""
+        """Score every token as a candidate for what comes next."""
 
     def encode(self, text: str) -> Any:
-        """Return the token ids of ``text`` as a 2-D tensor."""
+        """Turn text into token ids (as a 2-D tensor)."""
 
 
 def text_to_ids(model: LanguageModel, text: str) -> list[int]:
-    """Encode ``text`` into a flat list of token ids."""
+    """Turn text into a plain list of token ids."""
     ids: list[int] = model.encode(text).tolist()[0]
     return ids
 
 
 def pick_winner(logits: Sequence[float], allowed: list[int]) -> int:
-    """Return the best token among ``allowed``.
+    """The best-scoring token among the allowed ones.
 
-    Every other logit is set to -inf, so it can never be selected.
+    Everyone else gets -inf, so they can never win.
     """
     scores = np.full(len(logits), -np.inf)
     scores[allowed] = np.asarray(logits)[allowed]
@@ -52,24 +50,48 @@ def closers(
     allowed: list[int],
     token_texts: Sequence[Optional[str]],
 ) -> list[int]:
-    """Keep the allowed tokens that finish the current element.
+    """Of the allowed tokens, the ones that finish the current element.
 
-    A number ends when the next element starts; a string ends at its
-    closing quote, which accepts nothing more.
+    A number is finished once the next element starts. A string is finished
+    by its closing quote, since nothing can follow that.
     """
-    ending: list[int] = []
+    index = state[0]
+    kept: list[int] = []
     for token_id in allowed:
         new_state = walk_through(seq, state, token_texts[token_id] or "")
         if new_state is None:
             continue
-        closed = (
-            seq[state[0]][0] == "string"
-            and new_state == (state[0], S_END)
-        )
-        finished = reached_the_end(seq, new_state)
-        if new_state[0] > state[0] or closed or finished:
-            ending.append(token_id)
-    return ending
+        moved_on = new_state[0] > index
+        sealed = new_state[0] == index and seq[index].is_sealed(new_state[1])
+        if moved_on or sealed or reached_the_end(seq, new_state):
+            kept.append(token_id)
+    return kept
+
+
+def choose_token(
+    model: LanguageModel,
+    input_ids: list[int],
+    seq: Sequence[Element],
+    state: SeqState,
+    token_texts: Sequence[Optional[str]],
+    cache: MaskCache,
+    hurry: bool,
+) -> int:
+    """Ask the model for its favourite token among those the grammar allows.
+
+    The allowed tokens of a state are worked out once and remembered in
+    ``cache``. When ``hurry`` is set, only tokens that end the current
+    element are considered (if there are none, everything allowed is).
+    """
+    if state not in cache:
+        cache[state] = guest_list(seq, state, token_texts)
+    allowed = cache[state]
+    if not allowed:
+        raise GenerationError("no valid token to continue with")
+    if hurry:
+        allowed = closers(seq, state, allowed, token_texts) or allowed
+    logits = model.get_logits_from_input_ids(input_ids)
+    return pick_winner(logits, allowed)
 
 
 def generate_constrained(
@@ -79,16 +101,17 @@ def generate_constrained(
     token_texts: Sequence[Optional[str]],
     cache: MaskCache,
 ) -> str:
-    """Generate the one text that ``seq`` accepts, guided by the model.
+    """Write the one text the grammar accepts, with the model steering.
 
-    ``input_ids`` is extended in place with every token produced.
-    ``cache`` remembers the allowed tokens of each grammar state, so the
-    full vocabulary is scanned once per state, not once per token.
+    ``input_ids`` is the model's reading so far and grows as we write.
+    Each loop either adds text that could only go one way (no model call
+    needed) or lets the model pick a token. An element that rambles past
+    its ``budget`` is hurried to its end, and after ``MAX_TOKENS`` model
+    steps we give up.
 
-    Each element may take ``ELEMENT_BUDGET`` model tokens, after which
-    only tokens that end it are allowed (small models can ramble on).
-    A trailing space of forced text is left to the model, because
-    encoded alone it is not the token the tokenizer normally produces.
+    The trailing space of such certain text is left for the model to
+    write: encoded on its own it would not be the token the tokenizer
+    normally produces before a quote.
     """
     state = fresh_start(seq)
     pieces: list[str] = []
@@ -98,30 +121,22 @@ def generate_constrained(
     while not reached_the_end(seq, state):
         if state[0] != current:
             current, spent = state[0], 0
-        forced = inevitable_text(seq, state).rstrip(" ")
-        if forced:
-            input_ids.extend(text_to_ids(model, forced))
-            pieces.append(forced)
-            new_state = walk_through(seq, state, forced)
+        text = inevitable_text(seq, state).rstrip(" ")
+        if text:
+            input_ids.extend(text_to_ids(model, text))
         else:
             steps += 1
             if steps > MAX_TOKENS:
                 raise GenerationError("generation did not terminate")
-            if state not in cache:
-                cache[state] = guest_list(seq, state, token_texts)
-            allowed = cache[state]
-            if not allowed:
-                raise GenerationError("no valid token to continue with")
             spent += 1
-            if spent > ELEMENT_BUDGET.get(str(seq[current][0]), MAX_TOKENS):
-                allowed = closers(seq, state, allowed, token_texts) \
-                    or allowed
-            logits = model.get_logits_from_input_ids(input_ids)
-            best = pick_winner(logits, allowed)
-            text = token_texts[best] or ""
-            input_ids.append(best)
-            pieces.append(text)
-            new_state = walk_through(seq, state, text)
+            token = choose_token(
+                model, input_ids, seq, state, token_texts, cache,
+                hurry=spent > seq[current].budget,
+            )
+            input_ids.append(token)
+            text = token_texts[token] or ""
+        pieces.append(text)
+        new_state = walk_through(seq, state, text)
         if new_state is None:
             raise GenerationError("generated text left the grammar")
         state = new_state

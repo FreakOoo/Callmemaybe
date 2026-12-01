@@ -5,7 +5,7 @@ from typing import Optional
 
 
 def _byte_decoder() -> dict[str, int]:
-    """Invert the GPT-2 byte -> printable unicode mapping."""
+    """Undo GPT-2's habit of spelling every byte as a printable character."""
     keep = (
         list(range(ord("!"), ord("~") + 1))
         + list(range(ord("¡"), ord("¬") + 1))
@@ -22,7 +22,7 @@ def _byte_decoder() -> dict[str, int]:
 
 
 def load_token_texts(vocab_path: str) -> list[Optional[str]]:
-    """Return, for every token id, the real text it stands for.
+    """The real text behind every token id (a leading "Ġ" becomes a space).
 
     Tokens whose bytes are not valid UTF-8 on their own (half of a
     multi-byte character) are returned as None and never allowed.

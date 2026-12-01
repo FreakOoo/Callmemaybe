@@ -22,7 +22,7 @@ class CallResult(BaseModel):
 
 
 def read_jason(path: str) -> Any:
-    """Load a JSON file, turning failures into readable errors."""
+    """Load a JSON file. Whatever goes wrong becomes a readable ValueError."""
     try:
         with open(path, encoding="utf-8") as handle:
             return json.load(handle)
@@ -35,7 +35,7 @@ def read_jason(path: str) -> Any:
 
 
 def load_prompts(path: str) -> list[PromptItem]:
-    """Read and validate the prompts file."""
+    """Load the prompts file and check every entry has a prompt."""
     raw = read_jason(path)
     if not isinstance(raw, list):
         raise ValueError(f"{path} must contain a JSON array")
@@ -50,7 +50,7 @@ def load_prompts(path: str) -> list[PromptItem]:
 
 
 def write_results(path: str, results: list[CallResult]) -> None:
-    """Write the results as a JSON array, creating the folder if needed."""
+    """Save the results as a JSON array, making the folder if it is missing."""
     folder = os.path.dirname(path)
     try:
         if folder:

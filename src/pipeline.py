@@ -16,7 +16,7 @@ Caches = dict[tuple[str, str], MaskCache]
 
 
 def vet_arguments(fn: FunctionDef, raw: dict[str, Any]) -> dict[str, Any]:
-    """Check the generated arguments against ``fn`` and fix number types."""
+    """Make sure the arguments fit ``fn``, and turn numbers into floats."""
     if list(raw) != list(fn.parameters):
         raise GenerationError("generated arguments do not match the schema")
     result: dict[str, Any] = {}
@@ -36,7 +36,7 @@ def call_function(
     token_texts: list[Optional[str]],
     caches: Caches,
 ) -> CallResult:
-    """Let the model pick a function and its arguments for ``prompt``."""
+    """Turn one prompt into a call: pick a function, then fill it in."""
     ids = text_to_ids(model, build_prompt(prompt, functions))
     name_text = generate_constrained(
         model, ids, name_grammar(functions), token_texts,
