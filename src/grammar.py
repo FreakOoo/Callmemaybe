@@ -12,23 +12,24 @@ DIGITS = "0123456789"
 ESCAPES = '"\\/bfnrt'
 HEX = "0123456789abcdefABCDEF"
 
-N_START = 0
-N_SIGN = 1
-N_ZERO = 2
-N_INT = 3
+
 N_DOT = 4
 N_FRAC = 5
 N_E = 6
 N_ESIGN = 7
 N_EXP = 8
+N_START = 0
+N_SIGN = 1
+N_ZERO = 2
+N_INT = 3
 N_CAN_STOP = {N_ZERO, N_INT, N_FRAC, N_EXP}
 INT_CAN_STOP = {N_ZERO, N_INT}
-
-S_OPEN = 0
 S_BODY = 1
 S_ESC = 2
 S_END = 3
 S_UNI = 4
+S_OPEN = 0
+
 
 SeqState = tuple[int, Any]
 
