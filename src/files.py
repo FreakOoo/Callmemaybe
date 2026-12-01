@@ -21,7 +21,7 @@ class CallResult(BaseModel):
     parameters: dict[str, Any]
 
 
-def read_json(path: str) -> Any:
+def read_jason(path: str) -> Any:
     """Load a JSON file, turning failures into readable errors."""
     try:
         with open(path, encoding="utf-8") as handle:
@@ -36,14 +36,12 @@ def read_json(path: str) -> Any:
 
 def load_prompts(path: str) -> list[PromptItem]:
     """Read and validate the prompts file."""
-    raw = read_json(path)
+    raw = read_jason(path)
     if not isinstance(raw, list):
         raise ValueError(f"{path} must contain a JSON array")
     items: list[PromptItem] = []
     for index, entry in enumerate(raw):
-        if not isinstance(entry, dict) or not isinstance(
-            entry.get("prompt"), str
-        ):
+        if not isinstance(entry, dict) or not isinstance(entry.get("prompt"), str):
             raise ValueError(f"{path}: entry {index} has no string 'prompt'")
         items.append(PromptItem(prompt=entry["prompt"]))
     return items
@@ -56,8 +54,9 @@ def write_results(path: str, results: list[CallResult]) -> None:
         if folder:
             os.makedirs(folder, exist_ok=True)
         with open(path, "w", encoding="utf-8") as handle:
-            json.dump([r.model_dump() for r in results], handle,
-                      indent=2, ensure_ascii=False)
+            json.dump(
+                [r.model_dump() for r in results], handle, indent=2, ensure_ascii=False
+            )
             handle.write("\n")
     except OSError as err:
         raise ValueError(f"can not write {path}: {err}") from None
